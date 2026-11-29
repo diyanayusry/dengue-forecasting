@@ -1,0 +1,21 @@
+feature,importance,kind
+week_cos,0.0841240528791183,|standardised coefficient|
+week_sin,0.04778035361111009,|standardised coefficient|
+ndvi_nw_roll8,0.040942171338653646,|standardised coefficient|
+station_max_temp_c_lag8,0.037386142969406816,|standardised coefficient|
+ndvi_nw_roll4,0.032380547968596914,|standardised coefficient|
+reanalysis_specific_humidity_g_per_kg_roll8,0.031417523640931665,|standardised coefficient|
+reanalysis_dew_point_temp_k_roll8,0.030538370196643537,|standardised coefficient|
+reanalysis_specific_humidity_g_per_kg_roll4,0.02982236642375845,|standardised coefficient|
+reanalysis_dew_point_temp_k_roll4,0.028860747014330324,|standardised coefficient|
+ndvi_se_lag8,0.026135631248466133,|standardised coefficient|
+ndvi_se_roll8,0.025717155014026688,|standardised coefficient|
+reanalysis_relative_humidity_percent_roll8,0.025579716920196807,|standardised coefficient|
+reanalysis_min_air_temp_k_roll4,0.024278038911732844,|standardised coefficient|
+ndvi_nw_lag0,0.02416164920076325,|standardised coefficient|
+ndvi_sw_roll8,0.023285526596697716,|standardised coefficient|
+station_avg_temp_c_roll4,0.023274793115737658,|standardised coefficient|
+reanalysis_specific_humidity_g_per_kg_lag8,0.023227032165117283,|standardised coefficient|
+reanalysis_dew_point_temp_k_lag8,0.02225227626854248,|standardised coefficient|
+reanalysis_relative_humidity_percent_lag8,0.02190025964875367,|standardised coefficient|
+reanalysis_specific_humidity_g_per_kg_lag4,0.021754958665494917,|standardised coefficient|

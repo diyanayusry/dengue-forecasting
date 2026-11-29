@@ -1,0 +1,21 @@
+feature,importance,kind
+station_min_temp_c_roll8,0.14384883642196655,tree importance
+reanalysis_specific_humidity_g_per_kg_roll8,0.10083402693271637,tree importance
+reanalysis_dew_point_temp_k_roll8,0.08601278811693192,tree importance
+station_max_temp_c_roll8,0.08053558319807053,tree importance
+station_min_temp_c_roll4,0.06386397033929825,tree importance
+reanalysis_dew_point_temp_k_roll4,0.05204164236783981,tree importance
+reanalysis_relative_humidity_percent_roll8,0.0256408229470253,tree importance
+station_max_temp_c_roll4,0.022205080837011337,tree importance
+station_avg_temp_c_roll8,0.021701190620660782,tree importance
+station_min_temp_c_lag8,0.016434570774435997,tree importance
+station_min_temp_c_lag4,0.015313194133341312,tree importance
+week_cos,0.014451568946242332,tree importance
+reanalysis_min_air_temp_k_roll8,0.014351324178278446,tree importance
+reanalysis_min_air_temp_k_lag8,0.014247378334403038,tree importance
+ndvi_nw_roll8,0.014115143567323685,tree importance
+ndvi_nw_roll4,0.014076760970056057,tree importance
+ndvi_se_roll8,0.011235927231609821,tree importance
+reanalysis_specific_humidity_g_per_kg_lag4,0.010767865926027298,tree importance
+reanalysis_tdtr_k_roll8,0.009914460591971874,tree importance
+station_precip_mm_roll8,0.009582656435668468,tree importance

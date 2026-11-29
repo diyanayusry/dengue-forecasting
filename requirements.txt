@@ -1,0 +1,18 @@
+# Core dependencies (Python 3.10+). Exact versions used for the reported
+# results are in requirements-lock.txt.
+numpy>=1.24
+pandas>=2.0
+scikit-learn>=1.3
+statsmodels>=0.14.5
+xgboost>=2.0
+matplotlib>=3.7
+pyyaml>=6.0
+joblib>=1.3
+epiweeks>=2.1
+# API demo
+fastapi>=0.115
+uvicorn>=0.27
+httpx>=0.27
+# Tests and notebook
+pytest>=7.4
+jupyter

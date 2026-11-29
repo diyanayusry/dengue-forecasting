@@ -1,0 +1,21 @@
+feature,importance,kind
+logcases_lag0,0.3521362228692613,|standardised coefficient|
+logcases_roll4,0.21780625886442265,|standardised coefficient|
+logcases_lag1,0.21086909280159358,|standardised coefficient|
+week_cos,0.14562917863154784,|standardised coefficient|
+station_max_temp_c_lag8,0.08529718037406728,|standardised coefficient|
+station_diur_temp_rng_c_roll8,0.08436825434827405,|standardised coefficient|
+station_max_temp_c_roll8,0.07533883329474377,|standardised coefficient|
+reanalysis_precip_amt_kg_per_m2_roll8,0.07344257312233374,|standardised coefficient|
+station_min_temp_c_roll8,0.07112630400932095,|standardised coefficient|
+station_precip_mm_roll8,0.06772865750386067,|standardised coefficient|
+logcases_lag3,0.06720464994753383,|standardised coefficient|
+ndvi_se_roll8,0.0665593769436041,|standardised coefficient|
+station_min_temp_c_roll4,0.06449779533815735,|standardised coefficient|
+ndvi_nw_roll8,0.06298543936525268,|standardised coefficient|
+ndvi_ne_roll8,0.06121298596334236,|standardised coefficient|
+ndvi_nw_roll4,0.06029801937101279,|standardised coefficient|
+ndvi_sw_lag8,0.055426090133266416,|standardised coefficient|
+station_diur_temp_rng_c_roll4,0.05111973606528059,|standardised coefficient|
+station_diur_temp_rng_c_lag8,0.05089633498411285,|standardised coefficient|
+reanalysis_specific_humidity_g_per_kg_lag8,0.049768720229544046,|standardised coefficient|

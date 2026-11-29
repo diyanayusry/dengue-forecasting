@@ -1,0 +1,134 @@
+# =============================================================================
+# Central configuration for the dengue forecasting pipeline.
+# Every path, split date, feature setting and search space lives here, so that
+# experiments are changed by editing this file, never by editing code.
+# =============================================================================
+
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  models_dir: models
+  figures_dir: reports/figures
+  tables_dir: reports/tables
+
+  # DengAI (DrivenData) files, placed in raw_dir
+  dengai_features: dengue_features_train.csv
+  dengai_labels: dengue_labels_train.csv
+
+  # Singapore files, placed in raw_dir
+  sg_cases: weekly-number-of-dengue-and-dengue-haemorrhagic-fever-cases.csv
+  sg_weather: singapore_daily_weather.csv
+
+# -----------------------------------------------------------------------------
+# Forecasting set-up
+# -----------------------------------------------------------------------------
+# horizon = how many weeks ahead we forecast. With horizon 4, the forecast for
+# week t only uses information available at the end of week t-4, which gives
+# health authorities ~1 month of warning. Set to 1 for a nowcast-style model.
+forecast:
+  horizon: 4
+  # If true, past case counts (lagged by at least `horizon` weeks) are used as
+  # features. The experiment runner trains BOTH variants for comparison.
+  use_case_lags: true
+
+# -----------------------------------------------------------------------------
+# Chronological splits (inclusive end dates). Never shuffle time series.
+# -----------------------------------------------------------------------------
+splits:
+  sj:   # San Juan, Puerto Rico: 1990-04 to 2008-04
+    train_end: "2002-12-31"
+    val_end: "2005-12-31"
+  iq:   # Iquitos, Peru: 2000-07 to 2010-06
+    train_end: "2006-12-31"
+    val_end: "2008-12-31"
+  sg:   # Singapore: 2014 to 2018
+    train_end: "2016-12-31"
+    val_end: "2017-12-31"
+
+# -----------------------------------------------------------------------------
+# Features
+# -----------------------------------------------------------------------------
+features:
+  # "full" = every DengAI climate + vegetation variable.
+  full:
+    - ndvi_ne
+    - ndvi_nw
+    - ndvi_se
+    - ndvi_sw
+    - precipitation_amt_mm
+    - reanalysis_air_temp_k
+    - reanalysis_avg_temp_k
+    - reanalysis_dew_point_temp_k
+    - reanalysis_max_air_temp_k
+    - reanalysis_min_air_temp_k
+    - reanalysis_precip_amt_kg_per_m2
+    - reanalysis_relative_humidity_percent
+    - reanalysis_specific_humidity_g_per_kg
+    - reanalysis_tdtr_k
+    - station_avg_temp_c
+    - station_diur_temp_rng_c
+    - station_max_temp_c
+    - station_min_temp_c
+    - station_precip_mm
+  # "common" = variables we can also build for Singapore (used for transfer).
+  # Mapping from DengAI columns to these names is in src/data.py.
+  common:
+    - temp_c
+    - humidity_pct
+    - precip_mm
+  # Climate lags are counted from the forecast origin (t - horizon).
+  # e.g. lag 0 with horizon 4 = climate of week t-4.
+  climate_lags: [0, 2, 4, 8]
+  rolling_windows: [4, 8]
+  case_lags: [0, 1, 3]          # also counted from t - horizon
+  case_rolling_windows: [4]
+
+# -----------------------------------------------------------------------------
+# Outbreak alert rule ("endemic channel", common in dengue surveillance)
+# For each week of the year, compute mean and SD of log(1 + cases) over all data
+# BEFORE the evaluation period, smoothed over +/- `smooth_weeks`. Then:
+#   level 0 Normal    : cases <  mean + k_alert * SD
+#   level 1 Alert     : mean + k_alert * SD <= cases < mean + k_outbreak * SD
+#   level 2 Outbreak  : cases >= mean + k_outbreak * SD
+# The binary early-warning label used for precision / recall is level >= positive_level.
+# -----------------------------------------------------------------------------
+alert:
+  method: geometric   # "geometric" (log scale, robust to epidemic years) or "arithmetic"
+  k_alert: 1.0
+  k_outbreak: 2.0
+  smooth_weeks: 2
+  positive_level: 1
+
+# -----------------------------------------------------------------------------
+# Hyperparameter search (time-series cross-validation on the training period)
+# -----------------------------------------------------------------------------
+tuning:
+  cv_splits: 4
+  n_iter: 15          # random-search iterations per model
+  scoring: neg_mean_absolute_error
+
+models:
+  poisson_glm:
+    model__alpha: [0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
+  negbin_glm:
+    model__alpha_disp: [0.1, 0.3, 0.5, 1.0, 2.0]
+    model__l2: [0.0, 0.01, 0.1, 1.0]
+  random_forest:
+    model__n_estimators: [200, 400]
+    model__max_depth: [3, 5, 8, null]
+    model__min_samples_leaf: [2, 5, 10, 20]
+    model__max_features: [0.3, 0.5, 1.0]
+  xgboost:
+    model__n_estimators: [100, 200, 400]
+    model__max_depth: [2, 3, 4, 6]
+    model__learning_rate: [0.01, 0.03, 0.1]
+    model__subsample: [0.7, 0.9, 1.0]
+    model__colsample_bytree: [0.5, 0.8, 1.0]
+    model__min_child_weight: [1, 5, 10]
+
+# Model used by the API demo (written by the pipeline after model selection)
+serving:
+  city: sj
+  feature_set: full

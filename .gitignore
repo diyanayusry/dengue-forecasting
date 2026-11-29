@@ -1,0 +1,14 @@
+# Data is not committed (course rule): download it with scripts/download_data.py
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+# Large model files go to Google Drive if > 50 MB
+models/*.joblib
+!models/.gitkeep
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
+.DS_Store

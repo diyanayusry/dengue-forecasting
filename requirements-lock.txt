@@ -1,0 +1,16 @@
+# Exact versions used to produce the results in reports/ (Python 3.13, Linux x86_64)
+numpy==2.5.3
+pandas==3.0.5
+scikit-learn==1.9.1
+statsmodels==0.15.0
+xgboost==3.4.1
+matplotlib==3.11.2
+PyYAML==6.0.3
+joblib==1.6.0
+epiweeks==2.4.0
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.29.0
+pytest==9.1.1
+scipy==1.18.1
+pydantic==2.13.5
