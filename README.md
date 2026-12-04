@@ -21,8 +21,8 @@ python -m venv .venv && source .venv/bin/activate       # Windows: .venv\Scripts
 pip install -r requirements-lock.txt                         # exact versions used for the reported results
 
 python scripts/download_data.py     # checks data/raw/, downloads Singapore weather
-python -m src.pipeline              # full run: ~13 min
-pytest -q                           # 7 tests
+python -m src.pipeline              # full run: ~10 min
+pytest -q                           # 8 tests
 uvicorn app.main:app                # API demo at http://127.0.0.1:8000/docs
 ```
 
@@ -40,7 +40,21 @@ Data is **not** committed to the repository (course rule). Put these files in `d
 | `weekly-number-of-dengue-and-dengue-haemorrhagic-fever-cases.csv` | data.gov.sg, "Weekly Number of Dengue and Dengue Haemorrhagic Fever Cases" | Manual download |
 | `singapore_daily_weather.csv` | Open-Meteo historical weather API | Automatic: `python scripts/download_data.py` |
 
-A copy of all raw files used for the reported results can also be found in the drive link for manual download. This includes the final serving model .joblib: [Drive Folder](https://drive.google.com/drive/folders/1hLJ6SJIOwp7jh8MWYBgpO8TaeDdU7Rsz?usp=drive_link).
+### Shortcut: download everything from Google Drive
+
+All files used for the reported results are in the [Drive folder](https://drive.google.com/drive/folders/1hLJ6SJIOwp7jh8MWYBgpO8TaeDdU7Rsz?usp=drive_link).
+Put each file here:
+
+| File | Put it in | Needed for |
+|---|---|---|
+| `dengue_features_train.csv`, `dengue_labels_train.csv` | `data/raw/` | Training (`python -m src.pipeline`) |
+| `weekly-number-of-dengue-and-dengue-haemorrhagic-fever-cases.csv`, `singapore_daily_weather.csv` | `data/raw/` | Training, Singapore transfer test |
+| `dengai_weekly.csv` | `data/processed/` | API example, `demo_request.py`, Docker build |
+| `serving_model.joblib` | `models/` | API, `demo_request.py`, Docker build |
+
+With the raw files you can retrain everything (the pipeline recreates the processed file and the
+model). With `dengai_weekly.csv` and `serving_model.joblib` in place you can run the API, the demo
+script and Docker **without** running the pipeline.
 
 The Singapore weather file must be daily with columns `date, temp_c, humidity_pct, precip_mm`;
 the pipeline aggregates it to epidemiological weeks. If the Singapore files are missing, the
@@ -105,6 +119,10 @@ models/                  serving_model.joblib (generated)
    Alert or Outbreak as positive.
 8. **Experiments**: each DengAI city is run three times, **climate only**, **cases only** and
    **climate + cases**, on exactly the same weeks, to measure what climate adds over past cases.
+9. **Singapore transfer test** (`src/transfer.py`): a local model trained on Singapore, compared
+   with zero-shot models trained on San Juan + Iquitos only, using the three climate variables both
+   datasets share. Zero-shot cases are scaled either by a fixed training mean or by the recent
+   52-week level (`transfer.recent_window_weeks` in `config.yaml`).
 
 ## Results
 
@@ -137,8 +155,21 @@ SJ = San Juan, IQ = Iquitos; climate / cases / both = the three feature variants
 
 The naive baseline reaches recall 0.20 in San Juan and 0.33 in Iquitos.
 
-**Singapore transfer (2018 test year, MAE):** local Negative Binomial GLM 16.86, naive 18.12,
-zero-shot XGBoost 35.30, zero-shot Poisson GLM 71.64, seasonal average 150.62.
+**Singapore transfer (2018 test year, MAE):**
+
+| Approach | Model | MAE |
+|---|---|---|
+| Zero-shot, recent-level scaling (no Singapore training data) | Poisson GLM | **15.44** |
+| Local (trained on Singapore 2014–2017) | Negative Binomial GLM (selected) | 16.86 |
+| Baseline | Naive | 18.12 |
+| Zero-shot, recent-level scaling | XGBoost | 19.14 |
+| Zero-shot, fixed scale | XGBoost | 35.30 |
+| Zero-shot, fixed scale | Poisson GLM | 71.64 |
+| Baseline | Seasonal average | 150.62 |
+
+Zero-shot models are trained on San Juan + Iquitos only. To compare cities of different sizes,
+cases are divided either by the city's fixed training-period mean, or by the mean of the 52 weeks
+up to the forecast origin (recent level, known at forecast time).
 
 Key findings:
 
@@ -152,9 +183,13 @@ Key findings:
 - **Selection on one validation period is unreliable.** In San Juan, climate + cases, the Poisson
   GLM was selected (10.80) while XGBoost scored 8.33 on test. In Iquitos, the selected
   climate-only and climate + cases models did worse than the seasonal average (4.73).
-- **Singapore needs a local model.** Case levels fell sharply after 2016, so the seasonal
-  baseline and the zero-shot models (rescaled by the 2014–2016 mean) fail. The 2017–2018 periods
-  contain no weeks above the 2014–2016 alert thresholds, so alert metrics are undefined there.
+- **Transfer to Singapore works once cities are scaled by their recent level.** Singapore's case
+  level fell sharply after 2016, so anything anchored to 2014–2016 levels fails: the seasonal
+  baseline and the fixed-scale zero-shot models (71.64, 35.30). Scaling by the last 52 weeks
+  instead lets a Poisson GLM trained only on San Juan and Iquitos beat both the local Singapore
+  model and the naive baseline (15.44 vs 16.86 and 18.12). This is one 51-week test year, so it is
+  promising rather than proven. The 2017–2018 periods contain no weeks above the 2014–2016 alert
+  thresholds, so alert metrics are undefined for Singapore.
 - **Some Negative Binomial configurations diverge** (off-scale points in Figure 9): weakly
   penalised fits on ~120 correlated lag features blow up; the L2 penalty keeps the selected ones stable.
 
@@ -179,7 +214,7 @@ Every figure is written by `python -m src.pipeline`. Each one is drawn by a func
 - One seed (`seed: 42` in `config.yaml`) is passed to every model and to the random search.
 - `reports/tables/run_summary.json` records the Python version, platform, package versions,
   runtime and selected models of the last run.
-- Reported results: Python 3.13.2, Windows 11, CPU only, full run ~13 minutes. Exact versions
+- Reported results: Python 3.13.2, Windows 11, CPU only, full run ~10 minutes. Exact versions
   are in `requirements-lock.txt`. Tree-model numbers can differ slightly across library
   versions and operating systems.
 
@@ -191,8 +226,8 @@ data and case counts and returns the forecast for 4 weeks later:
 
 On `/docs`, **Try it out → Execute** on `/forecast` is pre-filled with the last 9 San Juan weeks.
 
-**Docker:** first create `models/serving_model.joblib` (run `python -m src.pipeline` or download
-it from the Drive link), then:
+**Docker:** the image needs `models/serving_model.joblib` and `data/processed/dengai_weekly.csv`.
+Create both with `python -m src.pipeline`, or download them from the Drive folder (see Data). Then:
 ```bash
 docker build -t dengue-api .
 docker run -p 8000:8000 dengue-api
