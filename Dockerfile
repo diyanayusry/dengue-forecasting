@@ -10,5 +10,6 @@ COPY src/ src/
 COPY app/ app/
 COPY config.yaml .
 COPY models/serving_model.joblib models/serving_model.joblib
+COPY data/processed/dengai_weekly.csv data/processed/dengai_weekly.csv
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
