@@ -2,10 +2,10 @@
 #   python -m src.pipeline              # produce models/serving_model.joblib first
 #   docker build -t dengue-api .
 #   docker run -p 8000:8000 dengue-api
-FROM python:3.11-slim
+FROM python:3.13-slim
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements-lock.txt .
+RUN pip install --no-cache-dir -r requirements-lock.txt
 COPY src/ src/
 COPY app/ app/
 COPY config.yaml .

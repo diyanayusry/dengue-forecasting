@@ -14,8 +14,9 @@ No deep learning is used: the models are GLMs (Poisson, Negative Binomial) and t
 
 ```bash
 git clone <repo-url> && cd dengue-forecasting
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+# Requires Python 3.13 (3.12+). Check with: python --version
+python -m venv .venv && source .venv/bin/activate       # Windows: .venv\Scripts\activate
+pip install -r requirements.txt                         # exact versions used for the reported results
 
 python scripts/download_data.py     # checks data/raw/, downloads Singapore weather
 python -m src.pipeline              # full run: ~5 min on 2 CPU cores
@@ -162,6 +163,10 @@ Every figure is written by `python -m src.pipeline`. Each one is drawn by a func
 `models/serving_model.joblib` bundles the selected San Juan model, refitted on all weeks, with its
 alert thresholds and training statistics. `POST /forecast` takes the last 9 weeks of climate
 data and case counts and returns the forecast for 4 weeks later:
+
+**Docker:** first create `models/serving_model.joblib` (run `python -m src.pipeline` or download it from the Drive link), then:
+    docker build -t dengue-api .
+    docker run -p 8000:8000 dengue-api
 
 ```json
 {"forecast_week_start": "2008-05-20", "predicted_cases": 5.9, "alert_level": 0,

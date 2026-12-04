@@ -1,4 +1,4 @@
-# Core dependencies (Python 3.10+). Exact versions used for the reported
+# Core dependencies (Python 3.12+, 3.13 recommended). Exact versions used for the reported
 # results are in requirements-lock.txt.
 numpy>=1.24
 pandas>=2.0
