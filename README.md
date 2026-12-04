@@ -40,7 +40,7 @@ Data is **not** committed to the repository (course rule). Put these files in `d
 | `weekly-number-of-dengue-and-dengue-haemorrhagic-fever-cases.csv` | data.gov.sg, "Weekly Number of Dengue and Dengue Haemorrhagic Fever Cases" | Manual download |
 | `singapore_daily_weather.csv` | Open-Meteo historical weather API | Automatic: `python scripts/download_data.py` |
 
-A copy of all raw files used for the reported results can also be found in the drive link for manual download. This includes the final serving models .joblib: [Drive Folder](https://drive.google.com/drive/folders/1hLJ6SJIOwp7jh8MWYBgpO8TaeDdU7Rsz?usp=drive_link).
+A copy of all raw files used for the reported results can also be found in the drive link for manual download. This includes the final serving model .joblib: [Drive Folder](https://drive.google.com/drive/folders/1hLJ6SJIOwp7jh8MWYBgpO8TaeDdU7Rsz?usp=drive_link).
 
 The Singapore weather file must be daily with columns `date, temp_c, humidity_pct, precip_mm`;
 the pipeline aggregates it to epidemiological weeks. If the Singapore files are missing, the
