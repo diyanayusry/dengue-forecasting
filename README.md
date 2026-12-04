@@ -232,6 +232,10 @@ Create both with `python -m src.pipeline`, or download them from the Drive folde
 docker build -t dengue-api .
 docker run -p 8000:8000 dengue-api
 ```
+Open http://localhost:8000/docs. Inside the container uvicorn listens on `0.0.0.0` so Docker's
+port mapping can reach it. Docker Desktop must be running on Windows and macOS; on Linux the
+Docker Engine service is enough.
+
 ```json
 {
   "forecast_week_start": "2008-05-20",
@@ -271,6 +275,8 @@ What we would monitor in production:
   that was best on test.
 - The from-scratch Random Forest searches splits over 32 quantile bins per feature, which is
   slightly coarser than an exact split search.
+- The recent-level transfer result comes from a single Singapore test year (51 weeks) and was
+  added after the first results, so it should be confirmed on more years (e.g. 2019–2020).
 
 ## Team and contributions
 
