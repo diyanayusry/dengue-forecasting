@@ -5,6 +5,8 @@ scikit-learn ``fit`` / ``predict`` interface so they can be tuned and evaluated
 by the same code.
 
 Models
+poisson_glm and random_forest are implemented from scratch in src/scratch_models.py;
+scikit-learn is only used for scaling, cross-validation and metrics.
 ------
 naive           Persistence: forecast = cases observed at the forecast origin (t - h).
 seasonal        Average training cases for the same week of the year.
@@ -25,11 +27,10 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from sklearn.base import BaseEstimator, RegressorMixin
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import PoissonRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
+from src.scratch_models import PoissonGLM, RandomForest
 
 LEARNED_MODELS = ["poisson_glm", "negbin_glm", "random_forest", "xgboost"]
 BASELINES = ["naive", "seasonal"]
@@ -103,11 +104,11 @@ def build_model(name: str, seed: int = 42) -> Pipeline:
     use the ``model__<param>`` prefix.
     """
     if name == "poisson_glm":
-        steps = [("scale", StandardScaler()), ("model", PoissonRegressor(max_iter=2000))]
+        steps = [("scale", StandardScaler()), ("model", PoissonGLM())]
     elif name == "negbin_glm":
         steps = [("scale", StandardScaler()), ("model", NegBinGLM())]
     elif name == "random_forest":
-        steps = [("model", RandomForestRegressor(random_state=seed, n_jobs=-1))]
+        steps = [("model", RandomForest(random_state=seed))]
     elif name == "xgboost":
         steps = [(
             "model",

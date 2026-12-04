@@ -116,7 +116,7 @@ models:
     model__alpha_disp: [0.1, 0.3, 0.5, 1.0, 2.0]
     model__l2: [0.0, 0.01, 0.1, 1.0]
   random_forest:
-    model__n_estimators: [200, 400]
+    model__n_estimators: [100, 200]
     model__max_depth: [3, 5, 8, null]
     model__min_samples_leaf: [2, 5, 10, 20]
     model__max_features: [0.3, 0.5, 1.0]
