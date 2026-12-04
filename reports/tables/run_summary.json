@@ -1,8 +1,8 @@
 {
   "seed": 42,
-  "quick": true,
+  "quick": false,
   "horizon_weeks": 4,
-  "runtime_seconds": 60,
+  "runtime_seconds": 780,
   "python": "3.13.2",
   "platform": "Windows-11-10.0.26300-SP0",
   "packages": {
@@ -17,8 +17,8 @@
     "sj/climate_only": "xgboost",
     "sj/cases_only": "poisson_glm",
     "sj/climate_plus_cases": "poisson_glm",
-    "iq/climate_only": "poisson_glm",
-    "iq/cases_only": "random_forest",
+    "iq/climate_only": "negbin_glm",
+    "iq/cases_only": "xgboost",
     "iq/climate_plus_cases": "random_forest"
   }
 }

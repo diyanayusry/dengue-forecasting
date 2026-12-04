@@ -1,4 +1,4 @@
 ,pred_Normal,pred_Alert,pred_Outbreak
-true_Normal,36,34,2
-true_Alert,1,5,0
+true_Normal,61,11,0
+true_Alert,5,1,0
 true_Outbreak,0,0,0

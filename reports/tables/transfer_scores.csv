@@ -1,6 +1,6 @@
 city,approach,model,mae,rmse,n_alert_weeks,n_alerts_raised,precision,recall,f1
 sg,baseline,naive,18.11764705882353,21.881140594710555,0,0,,,
 sg,baseline,seasonal,150.62418300653593,167.10201963866345,0,0,,,
-sg,local,local_negbin_glm,16.880575020163604,20.462868458776036,0,0,,,
+sg,local,local_negbin_glm,16.855811745123813,20.218930839602063,0,0,,,
 sg,zeroshot,zeroshot_poisson_glm,71.63590689818722,76.05241940664375,0,0,,,
 sg,zeroshot,zeroshot_xgboost,35.30345937934233,40.34614892509149,0,0,,,
