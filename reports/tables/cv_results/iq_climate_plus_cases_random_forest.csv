@@ -1,3 +1,3 @@
 params,std_test_score,rank_test_score,mean_fit_time,mean_test_mae
-"{'model__n_estimators': 200, 'model__min_samples_leaf': 10, 'model__max_features': 0.3, 'model__max_depth': None}",2.6881334900804843,1,0.4620845317840576,6.673497755767723
-"{'model__n_estimators': 100, 'model__min_samples_leaf': 2, 'model__max_features': 0.5, 'model__max_depth': None}",2.403474425822729,2,1.0294058918952942,6.851014835164835
+"{'model__n_estimators': 200, 'model__min_samples_leaf': 10, 'model__max_features': 0.3, 'model__max_depth': None}",2.6881334900804843,1,0.15047812461853027,6.673497755767723
+"{'model__n_estimators': 100, 'model__min_samples_leaf': 2, 'model__max_features': 0.5, 'model__max_depth': None}",2.403474425822729,2,0.26618069410324097,6.851014835164835

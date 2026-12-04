@@ -115,3 +115,27 @@ def test_api_forecast_endpoint():
 
     short = client.post("/forecast", json={"history": records[:3]})
     assert short.status_code == 422
+
+def test_cases_only_variant_has_no_climate_and_same_rows():
+    df = toy_series()
+    X_both, _, _ = build_features(df, CFG, "full", use_case_lags=True)
+    X_cases, _, _ = build_features(df, CFG, "full", use_case_lags=True, use_climate=False)
+    climate = tuple(f"{c}_" for c in CFG["features"]["full"])
+    assert not any(c.startswith(climate) for c in X_cases.columns)
+    assert any(c.startswith("logcases_") for c in X_cases.columns)
+    assert X_cases.index.equals(X_both.index)  # variants are compared on the same weeks
+
+
+def test_scratch_models_learn_simple_patterns():
+    from src.scratch_models import PoissonGLM, RandomForest
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(400, 3))
+    y = rng.poisson(np.exp(1.0 + 0.5 * X[:, 0]))
+    glm = PoissonGLM(alpha=0.0).fit(X, y)
+    assert abs(glm.coef_[0] - 0.5) < 0.1 and abs(glm.coef_[1]) < 0.1
+
+    y_step = np.where(X[:, 1] > 0, 10.0, 0.0)
+    forest = RandomForest(n_estimators=20, min_samples_leaf=2, max_features=1.0).fit(X, y_step)
+    assert np.mean(np.abs(forest.predict(X) - y_step)) < 0.5
+    assert np.argmax(forest.feature_importances_) == 1

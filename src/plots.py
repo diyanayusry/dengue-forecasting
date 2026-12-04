@@ -14,6 +14,8 @@ Figure files and the function that draws each one:
     fig05_feature_importance_<city>.png plot_feature_importance
     fig06_bias_audit.png          plot_bias_audit
     fig07_transfer_singapore.png  plot_transfer
+    fig08_alert_pr_curve.png      plot_alert_pr_curves
+    fig09_tuning_scores.png       plot_tuning_scores
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ import numpy as np
 import pandas as pd
 
 from src.alert import EndemicChannel
+from src.evaluate import alert_pr_curve
 from src.data import split_mask
 from src.utils import resolve
 
@@ -82,6 +85,19 @@ def _save(fig: plt.Figure, cfg: dict[str, Any], name: str) -> Path:
     plt.close(fig)
     return path
 
+VARIANT_ORDER = ["climate_only", "cases_only", "climate_plus_cases"]
+
+def _city_variant_grid(groups: list, height: float) -> tuple[plt.Figure, dict]:
+    """One row per city, one column per feature variant. Returns fig and {(city, variant): ax}."""
+    cities = list(dict.fromkeys(c for c, _ in groups))
+    variants = [v for v in VARIANT_ORDER if any(v == gv for _, gv in groups)]
+    fig, axes = plt.subplots(len(cities), len(variants),
+                             figsize=(3.6 * len(variants), height * len(cities)), squeeze=False)
+    lookup = {(c, v): axes[i, j] for i, c in enumerate(cities) for j, v in enumerate(variants)}
+    for key, ax in lookup.items():
+        if key not in groups:
+            ax.set_visible(False)
+    return fig, lookup
 
 def label(name: str) -> str:
     """Readable model name for legends and axes."""
@@ -148,11 +164,11 @@ def plot_lag_correlation(df: pd.DataFrame, cfg: dict[str, Any], max_lag: int = 1
 def plot_model_comparison(scores: pd.DataFrame, cfg: dict[str, Any]) -> Path:
     """Test MAE of every model, per city and feature variant (lower is better)."""
     test = scores[scores["split"] == "test"]
-    groups = list(test.groupby(["city", "variant"], sort=False))
+    groups = dict(list(test.groupby(["city", "variant"], sort=False)))
     order = ["naive", "seasonal", "poisson_glm", "negbin_glm", "random_forest", "xgboost"]
-    fig, axes = plt.subplots(1, len(groups), figsize=(3.4 * len(groups), 3.8), sharey=False)
-    axes = np.atleast_1d(axes)
-    for ax, ((city, variant), g) in zip(axes, groups):
+    fig, axes = _city_variant_grid(list(groups), 3.8)
+    for (city, variant), g in groups.items():
+        ax = axes[(city, variant)]
         g = g.set_index("model").reindex([m for m in order if m in set(g["model"])])
         colours = [MODEL_COLORS[m] for m in g.index]
         bars = ax.bar(range(len(g)), g["mae"], color=colours, width=0.7, edgecolor="white", linewidth=2)
@@ -203,10 +219,10 @@ def plot_feature_importance(imp: pd.DataFrame, best: str, city: str, variant: st
 def plot_bias_audit(bias: pd.DataFrame, cfg: dict[str, Any]) -> Path:
     """MAE of the selected model by season and by true alert status, per city."""
     b = bias[bias["model"] != "naive"]
-    groups = list(b.groupby(["city", "variant"], sort=False))
-    fig, axes = plt.subplots(1, len(groups), figsize=(3.4 * len(groups), 3.4), sharey=False)
-    axes = np.atleast_1d(axes)
-    for ax, ((city, variant), g) in zip(axes, groups):
+    groups = dict(list(b.groupby(["city", "variant"], sort=False)))
+    fig, axes = _city_variant_grid(list(groups), 3.4)
+    for (city, variant), g in groups.items():
+        ax = axes[(city, variant)]
         xlabels = [f"{v}\n(n={n})" for v, n in zip(g["value"], g["n_weeks"])]
         colours = ["#257de0" if grp == "season" else "#f47230" for grp in g["group"]]
         ax.bar(range(len(g)), g["mae"], color=colours, width=0.7)
@@ -238,3 +254,73 @@ def plot_transfer(pred: pd.DataFrame, scores: pd.DataFrame, cfg: dict[str, Any])
     ax2.set_title("Test MAE (lower is better)")
     ax2.grid(axis="y", visible=False)
     return _save(fig, cfg, "fig07_transfer_singapore.png")
+
+def plot_alert_pr_curves(results: list, cfg: dict[str, Any]) -> Path:
+    """Precision vs recall of the early warning as the alert trigger moves (test period).
+
+    One curve per feature variant, one panel per city, for each experiment's
+    selected model. The open circle is the default rule (forecast >= threshold).
+    """
+    cities = list(dict.fromkeys(r.city for r in results))
+    fig, axes = plt.subplots(1, len(cities), figsize=(5 * len(cities), 4), squeeze=False)
+    colours = {"climate_only": "#257de0", "cases_only": "#f47230", "climate_plus_cases": "#6a4ce2"}
+    for ax, city in zip(axes[0], cities):
+        for r in (r for r in results if r.city == city):
+            p = r.test_predictions
+            curve = alert_pr_curve(p["actual"], p[r.best_model], p["weekofyear"], r.channel)
+            c = colours.get(r.variant, INK_2)
+            ax.plot(curve["recall"], curve["precision"], color=c, marker=".", ms=4,
+                    label=f"{r.variant.replace('_', ' ')} ({label(r.best_model)})")
+            default = curve.loc[np.isclose(curve["scale"], 1.0)]
+            ax.plot(default["recall"], default["precision"], "o", color=c, ms=9, mfc="white", mew=2)
+        ax.set_xlim(-0.02, 1.02)
+        ax.set_ylim(-0.02, 1.02)
+        ax.set_xlabel("Recall (share of real alert weeks caught)")
+        ax.set_ylabel("Precision (share of alerts that were real)")
+        ax.set_title(f"{CITY_NAMES[city]}: early-warning trade-off")
+        ax.legend(fontsize=7, loc="upper right")
+    fig.text(0.01, -0.02, "Open circle = default rule (alert when forecast >= threshold). "
+             "Moving along a curve lowers or raises the trigger.", fontsize=8, color=INK_2)
+    return _save(fig, cfg, "fig08_alert_pr_curve.png")
+
+
+def plot_tuning_scores(results: list, cfg: dict[str, Any]) -> Path:
+    """Cross-validation MAE of every hyperparameter configuration tried, per model.
+
+    Each dot is one configuration from the random search; the large dot is the
+    one chosen. A wide spread means tuning mattered for that model.
+    """
+    groups = {(r.city, r.variant): r for r in results}
+    fig, axes = _city_variant_grid(list(groups), 3.4)
+    order = ["poisson_glm", "negbin_glm", "random_forest", "xgboost"]
+    rng = np.random.default_rng(0)  # jitter only, for readability
+    for key, r in groups.items():
+        ax = axes[key]
+        models = [m for m in order if m in r.cv_results]
+        scores = {m: r.cv_results[m]["mean_test_mae"].dropna().to_numpy() for m in models}
+        everything = np.concatenate([v for v in scores.values() if len(v)])
+        # A few unstable configurations (e.g. an unpenalised NB GLM diverging) score
+        # orders of magnitude worse; cap the axis and mark them as off scale.
+        cap = 3 * np.median(everything)
+        off_scale = False
+        for i, m in enumerate(models):
+            cv = scores[m]
+            x = i + rng.uniform(-0.15, 0.15, size=len(cv))
+            inside = cv <= cap
+            ax.scatter(x[inside], cv[inside], s=14, color=MODEL_COLORS[m], alpha=0.6, lw=0)
+            if (~inside).any():
+                off_scale = True
+                ax.scatter(x[~inside], np.full((~inside).sum(), cap), marker="^", s=30,
+                           color=MODEL_COLORS[m], clip_on=False, zorder=3)
+            if len(cv):
+                ax.scatter([i], [cv.min()], s=60, color=MODEL_COLORS[m], edgecolor=INK, lw=0.8, zorder=3)
+        ax.set_ylim(0, cap)
+        if off_scale:
+            ax.annotate("\u25b2 = off scale", (1, 1), xycoords="axes fraction", ha="right",
+                        va="bottom", fontsize=7, color=INK_2)
+        ax.set_xticks(range(len(models)))
+        ax.set_xticklabels([label(m) for m in models], rotation=45, ha="right", fontsize=8)
+        ax.set_title(f"{CITY_NAMES[key[0]]}\n{key[1].replace('_', ' ')}", fontsize=10)
+        ax.set_ylabel("CV MAE (cases/week)")
+        ax.grid(axis="x", visible=False)
+    return _save(fig, cfg, "fig09_tuning_scores.png")

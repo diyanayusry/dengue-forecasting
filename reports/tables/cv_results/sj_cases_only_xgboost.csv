@@ -1,0 +1,3 @@
+params,std_test_score,rank_test_score,mean_fit_time,mean_test_mae
+"{'model__subsample': 0.7, 'model__n_estimators': 200, 'model__min_child_weight': 1, 'model__max_depth': 2, 'model__learning_rate': 0.03, 'model__colsample_bytree': 0.8}",11.629347042104781,1,0.04047971963882446,21.71379736412403
+"{'model__subsample': 0.7, 'model__n_estimators': 200, 'model__min_child_weight': 10, 'model__max_depth': 6, 'model__learning_rate': 0.01, 'model__colsample_bytree': 0.5}",11.21398072080287,2,0.10614705085754395,24.413349824358328

@@ -34,6 +34,9 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.serving import forecast, history_weeks_needed, load_artifact  # noqa: E402
+from src.features import required_history  # noqa: E402
+from src.serving import forecast, history_weeks_needed, load_artifact  # noqa: E402
+from src.utils import load_config  # noqa: E402
 
 MODEL_PATH = Path(os.environ.get("MODEL_PATH", ROOT / "models" / "serving_model.joblib"))
 log = logging.getLogger("dengue.api")
@@ -56,6 +59,20 @@ def get_bundle() -> dict[str, Any]:
         _bundle = load_artifact(MODEL_PATH)
     return _bundle
 
+def example_history() -> list[dict[str, Any]]:
+    """Last weeks of San Juan data, used to pre-fill "Try it out" on /docs.
+
+    Read from data/processed/dengai_weekly.csv (written by the pipeline). Returns
+    an empty list if that file does not exist yet, so the API still starts.
+    """
+    cfg = load_config()
+    path = ROOT / cfg["paths"]["processed_dir"] / "dengai_weekly.csv"
+    if not path.exists():
+        return []
+    df = pd.read_csv(path)
+    cols = ["date", "weekofyear", *cfg["features"]["full"], "total_cases"]
+    df = df[df["city"] == cfg["serving"]["city"]].sort_values("date").tail(required_history(cfg))
+    return df[cols].round(4).to_dict(orient="records")
 
 class ForecastRequest(BaseModel):
     """Consecutive weekly records, oldest first."""
@@ -65,6 +82,8 @@ class ForecastRequest(BaseModel):
         description="Each record: date (week start, YYYY-MM-DD), weekofyear, every climate "
                     "variable listed by /model-info, and total_cases if the model uses case lags.",
     )
+
+    model_config = {"json_schema_extra": {"examples": [{"history": example_history()}]}}
 
 
 @app.middleware("http")

@@ -58,6 +58,33 @@ def alert_metrics(
         )
     return out
 
+def alert_pr_curve(
+    y_true, y_pred, weekofyear, channel: EndemicChannel,
+    scales: np.ndarray | None = None,
+) -> pd.DataFrame:
+    """Precision and recall of the early warning as the alert trigger moves.
+
+    The true alert weeks stay fixed (actual cases >= alert threshold). An alert is
+    *raised* when the forecast >= ``scale`` x alert threshold. ``scale = 1`` is the
+    rule used everywhere else; smaller scales raise alerts more easily (higher
+    recall, lower precision).
+    """
+    scales = np.round(np.arange(0.3, 2.05, 0.05), 2) if scales is None else scales
+    wk = np.asarray(weekofyear, dtype=int)
+    thr = channel.alert.reindex(wk).to_numpy()
+    truth = np.asarray(y_true, float) >= thr
+    pred = np.asarray(y_pred, float)
+    rows = []
+    for s in scales:
+        raised = pred >= s * thr
+        tp = int((raised & truth).sum())
+        rows.append({
+            "scale": float(s),
+            "precision": tp / raised.sum() if raised.sum() else np.nan,
+            "recall": tp / truth.sum() if truth.sum() else np.nan,
+            "n_alerts_raised": int(raised.sum()),
+        })
+    return pd.DataFrame(rows)
 
 def level_confusion(y_true, y_pred, weekofyear, channel: EndemicChannel) -> pd.DataFrame:
     """3x3 confusion matrix of Normal / Alert / Outbreak levels."""

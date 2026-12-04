@@ -25,14 +25,13 @@ import pandas as pd
 
 from src import plots
 from src.data import load_dengai, load_singapore, save_processed
-from src.experiment import refit_on_all, run_experiment
+from src.experiment import VARIANTS, refit_on_all, run_experiment
 from src.serving import save_artifact
 from src.transfer import run_transfer
 from src.utils import get_logger, load_config, resolve, set_seed
 
 log = get_logger()
 
-VARIANTS = [("climate_only", False), ("climate_plus_cases", True)]
 PACKAGES = ["numpy", "pandas", "scikit-learn", "statsmodels", "xgboost", "matplotlib"]
 
 
@@ -69,8 +68,9 @@ def main() -> None:
     # 3. Experiments: every city x feature variant ---------------------------
     results = []
     for city in args.cities:
-        for variant, use_lags in VARIANTS:
-            results.append(run_experiment(dengai, city, cfg, "full", use_lags, n_iter))
+        for variant, (use_lags, use_climate) in VARIANTS.items():
+            results.append(run_experiment(dengai, city, cfg, "full", use_lags, n_iter,
+                                          use_climate=use_climate))
 
     scores = pd.concat([r.scores for r in results], ignore_index=True)
     scores.to_csv(tables / "model_scores.csv", index=False)
@@ -90,6 +90,8 @@ def main() -> None:
         plots.plot_feature_importance(r.importance, r.best_model, r.city, r.variant, cfg)
     plots.plot_model_comparison(scores, cfg)
     plots.plot_bias_audit(pd.concat([r.bias for r in results]), cfg)
+    plots.plot_alert_pr_curves(results, cfg)
+    plots.plot_tuning_scores(results, cfg)
 
     # 4. Transfer test --------------------------------------------------------
     if sg is not None:

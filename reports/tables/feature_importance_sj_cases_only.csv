@@ -1,0 +1,7 @@
+feature,importance,kind
+logcases_lag0,0.6202486599367101,|standardised coefficient|
+logcases_roll4,0.3358428532426189,|standardised coefficient|
+week_sin,0.23345344384931668,|standardised coefficient|
+week_cos,0.19130210145209792,|standardised coefficient|
+logcases_lag3,0.19078987965328825,|standardised coefficient|
+logcases_lag1,0.12426043079526866,|standardised coefficient|

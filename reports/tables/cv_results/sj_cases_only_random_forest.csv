@@ -1,0 +1,3 @@
+params,std_test_score,rank_test_score,mean_fit_time,mean_test_mae
+"{'model__n_estimators': 200, 'model__min_samples_leaf': 10, 'model__max_features': 0.3, 'model__max_depth': None}",12.542794881448604,1,0.21146035194396973,19.81064569635432
+"{'model__n_estimators': 100, 'model__min_samples_leaf': 2, 'model__max_features': 0.5, 'model__max_depth': None}",11.671561507844123,2,0.5518299341201782,19.83021568832761

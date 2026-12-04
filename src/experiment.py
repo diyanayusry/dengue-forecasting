@@ -49,6 +49,20 @@ class ExperimentResult:
     fitted_models: dict[str, Any] = field(default_factory=dict)  # refit on train+val
     feature_names: list[str] = field(default_factory=list)
 
+# Feature variants: name -> (use_case_lags, use_climate)
+VARIANTS = {
+    "climate_only": (False, True),
+    "cases_only": (True, False),
+    "climate_plus_cases": (True, True),
+}
+
+
+def variant_name(use_case_lags: bool, use_climate: bool) -> str:
+    """Name of the feature variant for a combination of flags."""
+    for name, flags in VARIANTS.items():
+        if flags == (use_case_lags, use_climate):
+            return name
+    raise ValueError("A model needs climate features, case lags, or both.")
 
 def run_experiment(
     df: pd.DataFrame,
@@ -58,6 +72,7 @@ def run_experiment(
     use_case_lags: bool = True,
     n_iter: int | None = None,
     models: list[str] | None = None,
+    use_climate: bool = True,
 ) -> ExperimentResult:
     """Run the protocol above for one city.
 
@@ -69,12 +84,13 @@ def run_experiment(
         use_case_lags: Whether past case counts are model inputs.
         n_iter: Override random-search iterations (quick runs).
         models: Subset of learned models to run (default: all).
+        use_climate: Whether climate features are model inputs.
     """
     models = models or LEARNED_MODELS
-    variant = "climate_plus_cases" if use_case_lags else "climate_only"
+    variant = variant_name(use_case_lags, use_climate)
     log.info("Experiment: city=%s variant=%s features=%s", city, variant, feature_set)
 
-    X, y, meta = build_features(df[df["city"] == city], cfg, feature_set, use_case_lags)
+    X, y, meta = build_features(df[df["city"] == city], cfg, feature_set, use_case_lags, use_climate=use_climate)
     split = split_mask(meta, city, cfg)
     tr, va, te = (split == "train"), (split == "val"), (split == "test")
     trva = tr | va
@@ -153,9 +169,9 @@ def refit_on_all(
     Returns the fitted model, alert thresholds from all history, and the raw
     climate statistics used later for drift monitoring.
     """
-    use_case_lags = result.variant == "climate_plus_cases"
+    use_case_lags, use_climate = VARIANTS[result.variant]
     city_df = df[df["city"] == result.city]
-    X, y, meta = build_features(city_df, cfg, result.feature_set, use_case_lags)
+    X, y, meta = build_features(city_df, cfg, result.feature_set, use_case_lags, use_climate=use_climate)
     model = clone(result.fitted_models[result.best_model]).fit(X, y)
     channel = fit_endemic_channel(y, meta["weekofyear"], cfg)
     raw_cols = list(cfg["features"][result.feature_set])

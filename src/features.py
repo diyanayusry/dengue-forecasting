@@ -71,6 +71,7 @@ def build_features(
     use_case_lags: bool | None = None,
     horizon: int | None = None,
     dropna: bool = True,
+    use_climate: bool = True,
 ) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
     """Turn a cleaned weekly table into a model-ready design matrix.
 
@@ -82,6 +83,8 @@ def build_features(
         use_case_lags: Include lagged case counts. Defaults to the config value.
         horizon: Forecast horizon in weeks. Defaults to the config value.
         dropna: Drop the first weeks of each city, whose lags are undefined.
+        use_climate: Include climate features. ``False`` gives the cases-only
+            variant (case lags + seasonality), used to measure what climate adds.
 
     Returns:
         ``(X, y, meta)``: features, target (weekly cases) and meta information
@@ -100,6 +103,11 @@ def build_features(
     feature_cols = [c for c in full.columns if c not in META_COLS]
     if dropna:
         full = full.dropna(subset=feature_cols + ["naive_pred"])
+    if not use_climate:
+        # Climate features are still built above so that every variant drops the
+        # same early weeks and is evaluated on exactly the same rows.
+        lagged_climate = tuple(f"{c}_" for c in climate)
+        feature_cols = [c for c in feature_cols if not c.startswith(lagged_climate)]
 
     X = full[feature_cols].astype(float)
     y = full["total_cases"].astype(float)

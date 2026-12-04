@@ -1,0 +1,3 @@
+params,std_test_score,rank_test_score,mean_fit_time,mean_test_mae
+"{'model__l2': 0.0, 'model__alpha_disp': 0.1}",3.775467419022514,1,0.002830982208251953,6.757568991219458
+"{'model__l2': 0.01, 'model__alpha_disp': 2.0}",4.074947882885747,2,0.0041141510009765625,7.671636769499327

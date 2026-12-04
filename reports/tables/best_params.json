@@ -22,6 +22,29 @@
       "model__colsample_bytree": 0.5
     }
   },
+  "sj/cases_only": {
+    "poisson_glm": {
+      "model__alpha": 0.1
+    },
+    "negbin_glm": {
+      "model__l2": 0.0,
+      "model__alpha_disp": 0.1
+    },
+    "random_forest": {
+      "model__n_estimators": 200,
+      "model__min_samples_leaf": 10,
+      "model__max_features": 0.3,
+      "model__max_depth": null
+    },
+    "xgboost": {
+      "model__subsample": 0.7,
+      "model__n_estimators": 200,
+      "model__min_child_weight": 1,
+      "model__max_depth": 2,
+      "model__learning_rate": 0.03,
+      "model__colsample_bytree": 0.8
+    }
+  },
   "sj/climate_plus_cases": {
     "poisson_glm": {
       "model__alpha": 0.3
@@ -52,6 +75,29 @@
     "negbin_glm": {
       "model__l2": 0.01,
       "model__alpha_disp": 2.0
+    },
+    "random_forest": {
+      "model__n_estimators": 200,
+      "model__min_samples_leaf": 10,
+      "model__max_features": 0.3,
+      "model__max_depth": null
+    },
+    "xgboost": {
+      "model__subsample": 0.7,
+      "model__n_estimators": 200,
+      "model__min_child_weight": 10,
+      "model__max_depth": 6,
+      "model__learning_rate": 0.01,
+      "model__colsample_bytree": 0.5
+    }
+  },
+  "iq/cases_only": {
+    "poisson_glm": {
+      "model__alpha": 0.3
+    },
+    "negbin_glm": {
+      "model__l2": 0.0,
+      "model__alpha_disp": 0.1
     },
     "random_forest": {
       "model__n_estimators": 200,

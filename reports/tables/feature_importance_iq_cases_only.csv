@@ -1,0 +1,7 @@
+feature,importance,kind
+logcases_lag0,0.3205659064110676,tree importance
+logcases_roll4,0.2416859004277533,tree importance
+logcases_lag1,0.11978537551035487,tree importance
+week_sin,0.11929047979299821,tree importance
+logcases_lag3,0.10060103997308607,tree importance
+week_cos,0.09807129788474006,tree importance
