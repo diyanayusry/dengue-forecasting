@@ -128,6 +128,12 @@ models:
     model__colsample_bytree: [0.5, 0.8, 1.0]
     model__min_child_weight: [1, 5, 10]
 
+# Singapore transfer test: window for the "recent level" used to put cities on
+# one scale (zero-shot models). Cases are divided by the mean of the last
+# `recent_window_weeks` weeks up to the forecast origin.
+transfer:
+  recent_window_weeks: 52
+
 # Model used by the API demo (written by the pipeline after model selection)
 serving:
   city: sj

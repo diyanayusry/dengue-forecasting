@@ -5,10 +5,14 @@ raw counts. We therefore compare three ways of forecasting Singapore's test year
 
 A. Local model    - the standard experiment re-run on Singapore data only
                     (common climate variables: temperature, humidity, rainfall).
-B. Zero-shot      - a model trained ONLY on DengAI cities, on a relative scale
-                    (each city's cases divided by its mean training-period cases),
-                    then applied to Singapore and multiplied back by Singapore's
-                    mean training-period cases. No Singapore cases are used to fit it.
+B. Zero-shot      - a model trained ONLY on DengAI cities, on a relative scale, then
+                    applied to Singapore. No Singapore cases are used to fit it.
+                    Two ways of putting cities on one scale are compared:
+                    B1 fixed scale:  cases / the city's mean training-period cases;
+                    B2 recent level: cases / the mean of the 52 weeks up to the
+                       forecast origin (t - h), i.e. "relative to lately". This
+                       follows level shifts (Singapore fell sharply after 2016)
+                       and uses only data known when the forecast is made.
 C. Baselines      - naive persistence and the seasonal average.
 
 If B is close to A, climate-dengue relationships learned elsewhere carry over.
@@ -51,6 +55,23 @@ def _train_scale(df: pd.DataFrame, city: str, cfg: dict[str, Any]) -> float:
     g = df[df["city"] == city]
     return float(g.loc[split_mask(g, city, cfg) == "train", "total_cases"].mean())
 
+def _recent_level(g: pd.DataFrame, cfg: dict[str, Any]) -> pd.Series:
+    """Mean weekly cases over the window ending at the forecast origin (week t - h).
+
+    Shifted by the horizon, so the level for week t only uses weeks up to t - h
+    (no look-ahead). The first weeks of a series have no level and are dropped.
+    """
+    h = cfg["forecast"]["horizon"]
+    window = cfg.get("transfer", {}).get("recent_window_weeks", 52)
+    return g["total_cases"].shift(h).rolling(window, min_periods=window // 2).mean()
+
+def _scale_by_recent_level(df: pd.DataFrame, city: str, cfg: dict[str, Any]) -> tuple[pd.DataFrame, pd.Series]:
+    """Divide a city's cases by their recent level. Returns the scaled rows and the level."""
+    g = df[df["city"] == city].sort_values("date").copy()
+    level = _recent_level(g, cfg)
+    keep = level.notna() & (level > 0)
+    g["total_cases"] = g["total_cases"] / level
+    return g[keep], level[keep]
 
 def run_transfer(
     dengai: pd.DataFrame, sg: pd.DataFrame, cfg: dict[str, Any], n_iter: int | None = None
@@ -94,6 +115,22 @@ def run_transfer(
         model.fit(X_src, y_src)
         preds[f"zeroshot_{name}"] = predict_clipped(model, X_sg[te]) * sg_scale
         log.info("  zero-shot %s trained on %d DengAI weeks", name, len(X_src))
+
+    src_recent = pd.concat([_scale_by_recent_level(dengai, c, cfg)[0] for c in ["sj", "iq"]])
+    X_src_r, y_src_r, _ = build_features(src_recent, cfg, "common", use_case_lags)
+    sg_recent, sg_level = _scale_by_recent_level(sg, "sg", cfg)
+    X_sg_r, _, _ = build_features(sg_recent, cfg, "common", use_case_lags)
+    test_idx = meta_raw.index[te]
+    missing = test_idx.difference(X_sg_r.index)
+    if len(missing):
+        raise ValueError(f"{len(missing)} Singapore test weeks have no recent level")
+    for name, params in ZERO_SHOT_PARAMS.items():
+        model = build_model(name, cfg["seed"]).set_params(**params)
+        model.fit(X_src_r, y_src_r)
+        preds[f"zeroshot_recent_{name}"] = (
+            predict_clipped(model, X_sg_r.loc[test_idx]) * sg_level.loc[test_idx].to_numpy()
+        )
+        log.info("  zero-shot (recent level) %s trained on %d DengAI weeks", name, len(X_src_r))
 
     channel = fit_endemic_channel(y_sg[trva], meta_raw.loc[trva, "weekofyear"], cfg)
     scores = evaluate_all(y_te, preds, meta_raw.loc[te, "weekofyear"], channel, cfg)

@@ -139,3 +139,13 @@ def test_scratch_models_learn_simple_patterns():
     forest = RandomForest(n_estimators=20, min_samples_leaf=2, max_features=1.0).fit(X, y_step)
     assert np.mean(np.abs(forest.predict(X) - y_step)) < 0.5
     assert np.argmax(forest.feature_importances_) == 1
+
+def test_recent_level_uses_only_past_weeks():
+    from src.transfer import _recent_level
+
+    df = toy_series(120)
+    level = _recent_level(df, CFG)
+    h = CFG["forecast"]["horizon"]
+    w = CFG["transfer"]["recent_window_weeks"]
+    t = 100  # cases encode their own week index, so the level reveals which weeks it used
+    assert level.iloc[t] == np.mean(np.arange(t - h - w + 1, t - h + 1))

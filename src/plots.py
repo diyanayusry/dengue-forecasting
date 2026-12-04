@@ -101,10 +101,12 @@ def _city_variant_grid(groups: list, height: float) -> tuple[plt.Figure, dict]:
 
 def label(name: str) -> str:
     """Readable model name for legends and axes."""
-    for prefix in ("local_", "zeroshot_"):
-        if name.startswith(prefix):
-            base = name[len(prefix):]
-            return f"{'Local' if prefix == 'local_' else 'Zero-shot'} {MODEL_LABELS.get(base, base)}"
+    if name.startswith("zeroshot_recent_"):
+        return f"Zero-shot {MODEL_LABELS.get(name[16:], name[16:])} (recent level)"
+    if name.startswith("zeroshot_"):
+        return f"Zero-shot {MODEL_LABELS.get(name[9:], name[9:])} (fixed scale)"
+    if name.startswith("local_"):
+        return f"Local {MODEL_LABELS.get(name[6:], name[6:])}"
     return MODEL_LABELS.get(name, name)
 
 
@@ -236,16 +238,16 @@ def plot_bias_audit(bias: pd.DataFrame, cfg: dict[str, Any]) -> Path:
 
 def plot_transfer(pred: pd.DataFrame, scores: pd.DataFrame, cfg: dict[str, Any]) -> Path:
     """Singapore test year: local model vs zero-shot models vs baselines."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 3.8), gridspec_kw={"width_ratios": [2.2, 1]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 4.2), gridspec_kw={"width_ratios": [2.0, 1]})
     ax1.plot(pred["date"], pred["actual"], color=INK, lw=1.8, label="Actual")
-    palette = ["#257de0", "#f47230", "#00b894", "#6a4ce2"]
+    palette = ["#257de0", "#f47230", "#00b894", "#6a4ce2", "#d6336c"]
     learned = [c for c in pred.columns if c.startswith(("local_", "zeroshot_"))]
     for colour, col in zip(palette, learned):
         ax1.plot(pred["date"], pred[col], color=colour, lw=1.4, label=label(col))
     ax1.plot(pred["date"], pred["naive"], color=MODEL_COLORS["naive"], ls="--", lw=1.1, label=label("naive"))
     ax1.set_title("Singapore test year: forecasts")
     ax1.set_ylabel("Cases per week")
-    ax1.legend(fontsize=8)
+    ax1.legend(fontsize=8, ncols=3, loc="upper center", bbox_to_anchor=(0.5, -0.12))
 
     s = scores.set_index("model")
     order = ["naive", "seasonal"] + learned
