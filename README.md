@@ -5,26 +5,30 @@
 We forecast weekly dengue cases **4 weeks ahead** from climate and vegetation data, turn each
 forecast into an outbreak alert level (Normal / Alert / Outbreak), and test whether the approach
 transfers from the DengAI cities (San Juan, Puerto Rico and Iquitos, Peru) to Singapore.
-No deep learning is used: the models are GLMs (Poisson, Negative Binomial) and tree ensembles
-(Random Forest, XGBoost), compared against two baselines.
+No deep learning is used. The models are two GLMs (Poisson, Negative Binomial) and two tree
+ensembles (Random Forest, XGBoost), compared against two baselines. The Poisson GLM and the
+Random Forest are implemented from scratch in NumPy (`src/scratch_models.py`); scikit-learn is
+used only for preprocessing (scaling) and validation (time-series cross-validation, metrics).
 
 ---
 
 ## Quick start
 
 ```bash
-git clone <repo-url> && cd dengue-forecasting
+git clone https://github.com/diyanayusry/dengue-forecasting && cd dengue-forecasting
 # Requires Python 3.13 (3.12+). Check with: python --version
 python -m venv .venv && source .venv/bin/activate       # Windows: .venv\Scripts\activate
-pip install -r requirements.txt                         # exact versions used for the reported results
+pip install -r requirements-lock.txt                         # exact versions used for the reported results
 
 python scripts/download_data.py     # checks data/raw/, downloads Singapore weather
-python -m src.pipeline              # full run: ~5 min on 2 CPU cores
-pytest -q                           # 5 tests
+python -m src.pipeline              # full run: ~13 min
+pytest -q                           # 7 tests
 uvicorn app.main:app                # API demo at http://127.0.0.1:8000/docs
 ```
 
-Shortcuts: `make run`, `make quick` (1-minute smoke test), `make test`, `make api`, `make demo`.
+On Windows (no `make`): `python -m src.pipeline --quick` (1-minute smoke test),
+`pytest -q`, `uvicorn app.main:app --reload`, `python scripts/demo_request.py --offline`.
+On macOS/Linux the same commands are available as `make quick`, `make test`, `make api`, `make demo`.
 
 ## Data
 
@@ -32,7 +36,7 @@ Data is **not** committed to the repository (course rule). Put these files in `d
 
 | File | Source | How |
 |---|---|---|
-| `dengue_features_train.csv`, `dengue_labels_train.csv` | [DrivenData: DengAI](https://www.drivendata.org/competitions/44/dengai-predicting-disease-spread/data/) | Manual download (free account) |
+| `dengue_features_train.csv`, `dengue_labels_train.csv` | [DrivenData: DengAI](https://www.drivendata.org/competitions/44/dengai-predicting-disease-spread/data/) | Free account, join the competition, download |
 | `weekly-number-of-dengue-and-dengue-haemorrhagic-fever-cases.csv` | data.gov.sg, "Weekly Number of Dengue and Dengue Haemorrhagic Fever Cases" | Manual download |
 | `singapore_daily_weather.csv` | Open-Meteo historical weather API | Automatic: `python scripts/download_data.py` |
 
@@ -41,6 +45,8 @@ A copy of all raw files used for the reported results: **TODO: add Google Drive 
 The Singapore weather file must be daily with columns `date, temp_c, humidity_pct, precip_mm`;
 the pipeline aggregates it to epidemiological weeks. If the Singapore files are missing, the
 pipeline still runs and skips the transfer test (`--skip-transfer`).
+The log warning "1 weeks have fewer than 7 days of weather data" refers to the final partial
+week (30 Dec 2018 – 5 Jan 2019), which lies after the case data ends and is dropped.
 
 ## Repository structure
 
@@ -50,6 +56,7 @@ src/
   data.py                load + clean DengAI and Singapore data, chronological splits
   features.py            lagged / rolling climate features, case lags, seasonality
   alert.py               endemic-channel alert thresholds (Normal / Alert / Outbreak)
+  scratch_models.py      Poisson GLM and Random Forest written from scratch in NumPy
   models.py              baselines, Poisson GLM, Negative Binomial GLM, Random Forest, XGBoost
   tune.py                random search with time-series cross-validation
   experiment.py          tune -> select on validation -> refit -> test, for one city
@@ -61,7 +68,7 @@ src/
 app/main.py              FastAPI demo
 scripts/                 data download, demo request
 notebooks/main.ipynb     narrative walkthrough (imports from src/)
-tests/                   leakage, alert and API tests
+tests/                   leakage, variant, model, alert and API tests
 reports/tables, figures  generated outputs (never edited by hand)
 models/                  serving_model.joblib (generated)
 ```
@@ -83,9 +90,10 @@ models/                  serving_model.joblib (generated)
    | Iquitos | 2000–2006 | 2007–2008 | 2009–Jun 2010 |
    | Singapore | 2014–2016 | 2017 | 2018 |
 
-4. **Models**: naive persistence and seasonal-average baselines; Poisson GLM; Negative Binomial
-   GLM (counts are strongly overdispersed: San Juan mean 34, variance 2,640); Random Forest;
-   XGBoost (Poisson objective).
+4. **Models**: naive persistence and seasonal-average baselines; Poisson GLM (log link, L2
+   penalty, Newton's method; **from scratch**); Negative Binomial GLM (statsmodels; counts are
+   strongly overdispersed: San Juan mean 34, variance 2,640); Random Forest (bootstrap + random
+   feature subsets, quantile-binned splits; **from scratch**); XGBoost (Poisson objective).
 5. **Tuning**: random search (15 configurations per model) with 4-fold expanding-window
    `TimeSeriesSplit` on the training period, scored by MAE. All search spaces are in `config.yaml`;
    every configuration's CV score is saved in `reports/tables/cv_results/`.
@@ -95,43 +103,60 @@ models/                  serving_model.joblib (generated)
    the mean and SD of log(1 + cases) are learned from data before the evaluation period.
    Alert = above mean + 1 SD, Outbreak = above mean + 2 SD. The early-warning metrics treat
    Alert or Outbreak as positive.
-8. **Experiments**: each DengAI city is run twice, **climate only** and **climate + past cases**,
-   to measure what climate data adds on its own.
+8. **Experiments**: each DengAI city is run three times, **climate only**, **cases only** and
+   **climate + cases**, on exactly the same weeks, to measure what climate adds over past cases.
 
 ## Results
 
-All numbers come from `reports/tables/` after `python -m src.pipeline` (seed 42).
+All numbers come from `reports/tables/` after a full `python -m src.pipeline` run (seed 42).
 
-**Test MAE (cases per week, lower is better).** The selected model is in bold.
+**Test MAE (cases per week, lower is better).** Selected model (on validation) in **bold**;
+best model on test in each column marked with \*.
 
-| Model | San Juan, climate only | San Juan, climate + cases | Iquitos, climate only | Iquitos, climate + cases |
-|---|---|---|---|---|
-| Naive (persistence) | 11.45 | 11.45 | 5.54 | 5.54 |
-| Seasonal average | 21.24 | 21.24 | 4.73 | 4.73 |
-| Poisson GLM | 22.08 | **10.80** | 6.66 | 5.89 |
-| Negative Binomial GLM | 17.45 | 9.42 | **6.49** | 5.56 |
-| Random Forest | 17.49 | 11.75 | 5.93 | **6.02** |
-| XGBoost | **12.37** | 9.02 | 4.87 | 4.87 |
+| Model | SJ climate | SJ cases | SJ both | IQ climate | IQ cases | IQ both |
+|---|---|---|---|---|---|---|
+| Naive (persistence) | 11.45\* | 11.45 | 11.45 | 5.54 | 5.54 | 5.54 |
+| Seasonal average | 21.24 | 21.24 | 21.24 | 4.73\* | 4.73 | 4.73\* |
+| Poisson GLM | 22.08 | **9.37**\* | **10.80** | 6.66 | 4.70 | 5.89 |
+| Negative Binomial GLM | 17.45 | 9.78 | 9.42 | **6.49** | 4.71 | 5.56 |
+| Random Forest | 19.90 | 11.53 | 14.43 | 6.00 | 4.93 | **5.99** |
+| XGBoost | **12.75** | 10.35 | 8.33\* | 5.08 | **4.62**\* | 4.91 |
 
-**Early warning, selected model, test period.** San Juan, climate + cases: 4 of the 5 alert
-weeks caught (recall 0.80, precision 0.31, F1 0.44).
+SJ = San Juan, IQ = Iquitos; climate / cases / both = the three feature variants.
+
+**Early warning, selected model, test period** (5 alert weeks in San Juan, 6 in Iquitos):
+
+| City, variant | Selected model | Alerts raised | Recall | Precision | F1 |
+|---|---|---|---|---|---|
+| San Juan, climate only | XGBoost | 0 | 0.00 | – | 0.00 |
+| San Juan, cases only | Poisson GLM | 6 | 0.40 | 0.33 | 0.36 |
+| San Juan, climate + cases | Poisson GLM | 13 | **0.80** | 0.31 | **0.44** |
+| Iquitos, climate only | Negative Binomial GLM | 12 | 0.17 | 0.08 | 0.11 |
+| Iquitos, cases only | XGBoost | 1 | 0.00 | 0.00 | 0.00 |
+| Iquitos, climate + cases | Random Forest | 17 | 0.33 | 0.12 | 0.17 |
+
+The naive baseline reaches recall 0.20 in San Juan and 0.33 in Iquitos.
 
 **Singapore transfer (2018 test year, MAE):** local Negative Binomial GLM 16.86, naive 18.12,
-zero-shot XGBoost 33.74, zero-shot Poisson GLM 71.64, seasonal average 150.62.
-Singapore weather: Open-Meteo daily data, aggregated to E-weeks.
+zero-shot XGBoost 35.30, zero-shot Poisson GLM 71.64, seasonal average 150.62.
 
-What the numbers say so far:
+Key findings:
 
-- Past case counts carry most of the signal. Climate-only models do not beat naive persistence
-  in San Juan (12.37 vs 11.45).
-- Adding climate to case lags helps in San Juan: the selected Poisson GLM beats the baseline
-  (10.80 vs 11.45) and catches the 2007 epidemic peak.
-- In Iquitos, the validation-selected model (Random Forest, 6.02) did worse on test than the
-  seasonal average (4.73) and XGBoost (4.87). Selection on a short validation period was unstable.
-- Singapore's case level fell sharply after 2016, so anything anchored to 2014–2016 levels fails:
-  the seasonal baseline and the zero-shot models, which are rescaled by the 2014–2016 mean.
-  The 2017–2018 periods contain no weeks above the 2014–2016 alert thresholds, so alert metrics
-  are undefined there.
+- **Past case counts carry most of the forecasting signal.** Climate-only models do not beat
+  naive persistence in San Juan (best 12.75 vs 11.45); cases-only models beat it in both cities
+  (San Juan 9.37, Iquitos 4.62).
+- **Climate adds little to the case forecast but helps the early warning in San Juan.** The
+  selected climate + cases model has a higher MAE than cases only (10.80 vs 9.37) but catches
+  4 of 5 alert weeks instead of 2 (recall 0.80 vs 0.40), including the 2007 epidemic. In
+  Iquitos, adding climate makes every model worse.
+- **Selection on one validation period is unreliable.** In San Juan, climate + cases, the Poisson
+  GLM was selected (10.80) while XGBoost scored 8.33 on test. In Iquitos, the selected
+  climate-only and climate + cases models did worse than the seasonal average (4.73).
+- **Singapore needs a local model.** Case levels fell sharply after 2016, so the seasonal
+  baseline and the zero-shot models (rescaled by the 2014–2016 mean) fail. The 2017–2018 periods
+  contain no weeks above the 2014–2016 alert thresholds, so alert metrics are undefined there.
+- **Some Negative Binomial configurations diverge** (off-scale points in Figure 9): weakly
+  penalised fits on ~120 correlated lag features blow up; the L2 penalty keeps the selected ones stable.
 
 ## Reproducing the figures
 
@@ -146,17 +171,17 @@ Every figure is written by `python -m src.pipeline`. Each one is drawn by a func
 | 5 Feature importance | `fig05_feature_importance_<city>_<variant>.png` | `plot_feature_importance` |
 | 6 Bias audit | `fig06_bias_audit.png` | `plot_bias_audit` |
 | 7 Singapore transfer | `fig07_transfer_singapore.png` | `plot_transfer` |
+| 8 Early-warning precision–recall | `fig08_alert_pr_curve.png` | `plot_alert_pr_curves` |
+| 9 Hyperparameter search scores | `fig09_tuning_scores.png` | `plot_tuning_scores` |
 
 ## Reproducibility
 
 - One seed (`seed: 42` in `config.yaml`) is passed to every model and to the random search.
-  Two consecutive full runs produced identical tables.
 - `reports/tables/run_summary.json` records the Python version, platform, package versions,
   runtime and selected models of the last run.
-- Reported results: Python 3.13, Linux x86_64, 2 CPU cores, no GPU, ~5 minutes.
-  Exact versions are in `requirements-lock.txt`. The pipeline was also checked with an older
-  stack (pandas 2.2, scikit-learn 1.5, XGBoost 2.1, statsmodels 0.14.5). Tree-model numbers can
-  differ slightly across library versions.
+- Reported results: Python 3.13.2, Windows 11, CPU only, full run ~13 minutes. Exact versions
+  are in `requirements-lock.txt`. Tree-model numbers can differ slightly across library
+  versions and operating systems.
 
 ## Deployment demo and monitoring
 
@@ -164,14 +189,28 @@ Every figure is written by `python -m src.pipeline`. Each one is drawn by a func
 alert thresholds and training statistics. `POST /forecast` takes the last 9 weeks of climate
 data and case counts and returns the forecast for 4 weeks later:
 
-**Docker:** first create `models/serving_model.joblib` (run `python -m src.pipeline` or download it from the Drive link), then:
-    docker build -t dengue-api .
-    docker run -p 8000:8000 dengue-api
+On `/docs`, **Try it out → Execute** on `/forecast` is pre-filled with the last 9 San Juan weeks.
 
+**Docker:** first create `models/serving_model.joblib` (run `python -m src.pipeline` or download
+it from the Drive link), then:
+```bash
+docker build -t dengue-api .
+docker run -p 8000:8000 dengue-api
+```
 ```json
-{"forecast_week_start": "2008-05-20", "predicted_cases": 5.9, "alert_level": 0,
- "alert_name": "Normal", "alert_threshold": 22.2, "outbreak_threshold": 54.1,
- "model": "poisson_glm", "drift_warnings": ["ndvi_ne: recent values ... vs training range ..."]}
+{
+  "forecast_week_start": "2008-05-20",
+  "weekofyear": 21,
+  "predicted_cases": 5.9,
+  "alert_level": 0,
+  "alert_name": "Normal",
+  "alert_threshold": 22.2,
+  "outbreak_threshold": 54.1,
+  "model": "poisson_glm",
+  "drift_warnings": [
+    "ndvi_ne: recent values -0.32-0.08 vs training range -0.41-0.49"
+  ]
+}
 ```
 
 `python scripts/demo_request.py` sends this request to a running server. Add `--offline` to
@@ -193,13 +232,17 @@ What we would monitor in production:
   (Singapore 2017–2018).
 - DengAI climate data is partly reanalysis/satellite-derived, while Singapore's comes from a
   different provider, so the transfer test mixes a change of place with a change of data source.
+- Model selection uses a single short validation period, which often did not pick the model
+  that was best on test.
+- The from-scratch Random Forest searches splits over 32 quantile bins per feature, which is
+  slightly coarser than an exact split search.
 
 ## Team and contributions
 
 | Member | Student ID | Contributions |
 |---|---|---|
 | Choy Jing Hui | 1012519 | TODO |
-| Dini Chen Huang Ning | 1012122 | TODO |
+| Dini Chen Huang Ning | 1012122 | Change to Code and Scripts, and Final Training  |
 | Vigneshvaran | 1012075 | TODO |
-| Diyana Khaliesah Binte Yusry | 1012262 | TODO |
+| Diyana Khaliesah Binte Yusry | 1012262 | Initial Code, Scripts, and Initial Training |
 | Zheng Zhiyao | 1012550 | TODO |
