@@ -282,8 +282,8 @@ What we would monitor in production:
 
 | Member | Student ID | Contributions |
 |---|---|---|
-| Choy Jing Hui | 1012519 | TODO |
-| Dini Chen Huang Ning | 1012122 | Change to Code and Scripts, and Final Training  |
-| Vigneshvaran | 1012075 | TODO |
-| Diyana Khaliesah Binte Yusry | 1012262 | Initial Code, Scripts, and Initial Training |
-| Zheng Zhiyao | 1012550 | TODO |
+| Choy Jing Hui | 1012519 | UI and slides |
+| Dini Chen Huang Ning | 1012122 | Code and script changes; final training  |
+| Vigneshvaran | 1012075 | Report coordination |
+| Diyana Khaliesah Binte Yusry | 1012262 | Initial code and scripts |
+| Zheng Zhiyao | 1012550 | Report preparation and repository-based review |
